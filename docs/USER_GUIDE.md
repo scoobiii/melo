@@ -87,3 +87,29 @@ para legalizar a extração não autorizada.
 explícita da tabela (peso 0.6) + mesma família de textura/instrumentação
 (peso 0.2) + proximidade de BPM (peso 0.2). Não é uma medida musicológica
 validada — é uma heurística de priorização, sujeita a revisão.
+
+### Preparação robusta de áudio local
+
+Para preparar uma gravação local autorizada, use o script com FFmpeg/ffprobe:
+
+```bash
+python scripts/prepare_audio.py caminho/da_gravacao
+```
+
+O script gera em `output/prepared/`:
+- `*.melo.mp3`: cópia MP3 a 192 kbit/s.
+- `*_16k_mono.wav`: WAV PCM 16 kHz mono, pronto para Whisper.
+- `*.melo.json`: manifesto com metadados e resultado das validações.
+
+Ele valida a faixa de áudio, duração, codec, sample rate e canais; não sobrescreve
+saídas existentes sem `--force`; usa argumentos de processo sem shell e limpa
+temporários em falhas comuns. `--force` substitui saídas existentes.
+
+```bash
+python scripts/prepare_audio.py caminho/da_gravacao --out-dir output/prepared --force
+```
+
+**Limite intencional:** recebe arquivos locais. Não baixa nem extrai áudio do
+YouTube ou de serviços de streaming. Use apenas gravações próprias ou arquivos
+cujo uso e cópia você esteja autorizado a fazer.
+
