@@ -40,8 +40,7 @@ def run(command: list[str], *, timeout: int = 24 * 60 * 60) -> str:
 def probe(path: Path) -> dict[str, Any]:
     raw = run([
         "ffprobe", "-v", "error", "-select_streams", "a:0",
-        "-show_entries", "stream=codec_name,sample_rate,channels",
-        "-show_entries", "format=duration,size", "-of", "json", str(path),
+        "-show_entries", "stream=codec_name,sample_rate,channels:format=duration,size", "-of", "json", str(path),
     ], timeout=120)
     try:
         data = json.loads(raw)
@@ -83,7 +82,8 @@ def prepare(source: Path, out_dir: Path, force: bool = False) -> tuple[Path, Pat
     stem = source.stem or "audio"
     mp3 = out_dir / f"{stem}.melo.mp3"
     wav = out_dir / f"{stem}.melo_16k_mono.wav"
-    targets = (mp3, wav)
+    manifest_path = out_dir / f"{stem}.melo.json"
+    targets = (mp3, wav, manifest_path)
 
     if not force and any(p.exists() for p in targets):
         raise PrepError(
@@ -117,18 +117,6 @@ def prepare(source: Path, out_dir: Path, force: bool = False) -> tuple[Path, Pat
                 or wav_info["sample_rate"] != 16000 or wav_info["channels"] != 1):
             raise PrepError("Validação falhou: WAV não está em PCM 16 kHz mono.")
 
-        # Publish only after both conversions and validations have succeeded.
-        if force:
-            for target in targets:
-                target.unlink(missing_ok=True)
-        elif any(p.exists() for p in targets):
-            raise PrepError("Uma saída apareceu durante a execução; publicação cancelada.")
-        os.replace(tmp_mp3, mp3)
-        try:
-            os.replace(tmp_wav, wav)
-        except OSError:
-            mp3.unlink(missing_ok=True)
-            raise
         manifest = {
             "source": str(source),
             "source_info": source_info,
@@ -136,11 +124,37 @@ def prepare(source: Path, out_dir: Path, force: bool = False) -> tuple[Path, Pat
             "whisper_wav": {"path": str(wav), **wav_info},
             "validation": "PASS",
         }
-        manifest_path = out_dir / f"{stem}.melo.json"
         manifest_tmp = temp_path(out_dir, ".json")
+        backups: dict[Path, Path] = {}
+        published: list[Path] = []
         try:
-            manifest_tmp.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            os.replace(manifest_tmp, manifest_path)
+            manifest_tmp.write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+            staged = ((tmp_mp3, mp3), (tmp_wav, wav), (manifest_tmp, manifest_path))
+            if not force and any(target.exists() for _, target in staged):
+                raise PrepError("Uma saída apareceu durante a execução; publicação cancelada.")
+            if force:
+                for _, target in staged:
+                    if target.exists():
+                        backup = temp_path(out_dir, ".backup")
+                        backup.unlink()
+                        os.replace(target, backup)
+                        backups[target] = backup
+            for temporary, target in staged:
+                os.replace(temporary, target)
+                published.append(target)
+        except Exception:
+            for target in published:
+                target.unlink(missing_ok=True)
+            for target, backup in backups.items():
+                if backup.exists():
+                    os.replace(backup, target)
+            raise
+        else:
+            for backup in backups.values():
+                backup.unlink(missing_ok=True)
         finally:
             manifest_tmp.unlink(missing_ok=True)
         return mp3, wav
