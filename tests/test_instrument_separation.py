@@ -20,8 +20,8 @@ def test_invalid_options_rejected(tmp_path: Path):
         separate_instruments(src, tmp_path / "out", shifts=0)
     with pytest.raises(ValueError, match="segment"):
         separate_instruments(src, tmp_path / "out", segment=0)
-    with pytest.raises(ValueError, match="htdemucs_6s"):
-        separate_instruments(src, tmp_path / "out", model="htdemucs")
+    with pytest.raises(ValueError, match="Modelo"):
+        separate_instruments(src, tmp_path / "out", model="unknown")
 
 
 def test_six_stems_are_published(tmp_path: Path, monkeypatch):
