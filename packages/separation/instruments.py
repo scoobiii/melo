@@ -10,7 +10,7 @@ from pathlib import Path
 import importlib
 
 
-STEM_NAMES = ("vocals", "drums", "bass", "guitar", "piano", "other")
+STEMS_BY_MODEL = {"htdemucs": ("vocals", "drums", "bass", "other"), "htdemucs_6s": ("vocals", "drums", "bass", "other", "guitar", "piano")}
 
 
 @dataclass(frozen=True)
@@ -25,9 +25,9 @@ def separate_instruments(
     input_path: str | Path,
     output_dir: str | Path,
     *,
-    model: str = "htdemucs_6s",
+    model: str = "htdemucs",
     device: str = "cpu",
-    segment: float | None = 10,
+    segment: float | None = 7.8,
     shifts: int = 1,
 ) -> InstrumentSeparationResult:
     """Estimate six stems from a locally available audio file.
@@ -44,8 +44,10 @@ def separate_instruments(
         raise ValueError(f"Entrada de áudio inválida: {src}")
     if shifts < 1:
         raise ValueError("shifts deve ser >= 1")
-    if segment is not None and segment <= 0:
-        raise ValueError("segment deve ser > 0")
+    if segment is not None and (segment <= 0 or segment > 7.8):
+        raise ValueError("segment deve ser > 0 e <= 7.8 para modelos HT")
+    if model not in STEMS_BY_MODEL:
+        raise ValueError(f"Modelo não suportado: {model}")
     if model != "htdemucs_6s":
         raise ValueError("A separação de seis fontes exige model='htdemucs_6s'")
 
@@ -58,7 +60,8 @@ def separate_instruments(
 
     out.mkdir(parents=True, exist_ok=True)
     track_dir = out / model / src.stem
-    expected = {name: out / f"{src.stem}_{name.upper()}.wav" for name in STEM_NAMES}
+    stem_names = STEMS_BY_MODEL[model]
+    expected = {name: out / f"{src.stem}_{name.upper()}.wav" for name in stem_names}
     existing = [path for path in expected.values() if path.exists()]
     if existing:
         raise FileExistsError(
@@ -72,7 +75,7 @@ def separate_instruments(
     argv.append(str(src))
     backend.main(argv)
 
-    missing = [name for name in STEM_NAMES if not (track_dir / f"{name}.wav").is_file()]
+    missing = [name for name in stem_names if not (track_dir / f"{name}.wav").is_file()]
     if missing:
         raise RuntimeError(
             f"Demucs não produziu todas as fontes esperadas em {track_dir}: "
