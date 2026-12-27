@@ -3,7 +3,9 @@ from pathlib import Path
 import pytest
 
 from packages.separation import instruments
-from packages.separation.instruments import STEM_NAMES, separate_instruments
+from packages.separation.instruments import separate_instruments
+
+STEM_NAMES = ("vocals", "drums", "bass", "other", "guitar", "piano")
 
 
 def test_missing_input_rejected(tmp_path: Path):
@@ -38,7 +40,7 @@ def test_six_stems_are_published(tmp_path: Path, monkeypatch):
                 (target / f"{name}.wav").write_bytes(name.encode())
 
     monkeypatch.setattr(instruments.importlib, "import_module", lambda _: FakeDemucs)
-    result = separate_instruments(src, out)
+    result = separate_instruments(src, out, model="htdemucs_6s")
 
     assert set(result.stems) == set(STEM_NAMES)
     assert all(path.is_file() for path in result.stems.values())
