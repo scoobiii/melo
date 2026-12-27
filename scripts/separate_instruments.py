@@ -12,12 +12,13 @@ def main() -> None:
     parser.add_argument("audio", help="Arquivo local de áudio autorizado")
     parser.add_argument("--out", default="output/stems", help="Diretório de saída")
     parser.add_argument("--device", default="cpu", help="Dispositivo Demucs")
-    parser.add_argument("--segment", type=float, default=10.0)
+    parser.add_argument("--model", choices=("htdemucs", "htdemucs_6s"), default="htdemucs")
+    parser.add_argument("--segment", type=float, default=7.8)
     parser.add_argument("--shifts", type=int, default=1)
     args = parser.parse_args()
 
     result = separate_instruments(
-        args.audio, args.out, device=args.device,
+        args.audio, args.out, model=args.model, device=args.device,
         segment=args.segment, shifts=args.shifts,
     )
     for name, path in result.stems.items():
