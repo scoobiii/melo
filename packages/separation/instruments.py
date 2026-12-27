@@ -51,13 +51,6 @@ def separate_instruments(
     if model != "htdemucs_6s":
         raise ValueError("A separação de seis fontes exige model='htdemucs_6s'")
 
-    try:
-        backend = importlib.import_module("demucs.separate")
-    except ImportError as exc:
-        raise RuntimeError(
-            "Dependência opcional ausente. Instale com: pip install demucs"
-        ) from exc
-
     out.mkdir(parents=True, exist_ok=True)
     track_dir = out / model / src.stem
     stem_names = STEMS_BY_MODEL[model]
@@ -68,6 +61,13 @@ def separate_instruments(
             "Saídas já existem; escolha outro diretório ou remova-as explicitamente: "
             + ", ".join(str(path) for path in existing)
         )
+
+    try:
+        backend = importlib.import_module("demucs.separate")
+    except ImportError as exc:
+        raise RuntimeError(
+            "Dependência opcional ausente. Instale com: pip install demucs"
+        ) from exc
 
     argv = ["-n", model, "-d", device, "--out", str(out), "--shifts", str(shifts)]
     if segment is not None:
